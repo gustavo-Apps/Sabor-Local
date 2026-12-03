@@ -49,6 +49,30 @@ Se o CI falhar, abra o job e veja o passo marcado em vermelho. Em falha da integ
 `next.log`, o `supabase status` e os logs dos containers. Para reproduzir localmente o que o CI faz:
 `npx supabase db reset` (banco do zero) e `npm test`.
 
+## E2E no navegador (Playwright)
+
+Seis cenários em `webapp/e2e`, rodando em tela de celular (Pixel 7), contra o app em build de produção e o Supabase local:
+
+| Arquivo | Cenários |
+|---|---|
+| `busca.spec.mjs` | busca por produto mostra só quem vende o item; busca pelo nome da loja ignora acento e maiúsculas; busca sem resultado avisa e permite limpar |
+| `perfil.spec.mjs` | perfil mostra cardápio, preço, avaliações e WhatsApp; buscar um produto abre a loja com o cardápio já filtrado |
+| `pedido.spec.mjs` | monta o carrinho (2 coxinhas + 1 suco), envia com entrega, confere o total calculado pelo site (R$ 24,00) e acompanha pelo link |
+
+```bash
+npx supabase start
+npx playwright install chromium        # uma vez
+npm run build
+npm run test:e2e                       # ou test:e2e:ui para ver passo a passo
+```
+
+- `e2e/global-setup.mjs` deixa a loja do seed aberta o dia todo (o CI roda em qualquer horário) e apaga os pedidos de
+  execuções anteriores (o limite é de 5 pedidos por hora por origem). Usa a mesma trava de `helpers.mjs`: só Supabase local.
+- Seletores por papel e nome acessível (`getByRole`, `getByLabel`), os mesmos que um leitor de tela usa.
+- Evidências só em falha: trace, screenshot e vídeo (o vídeo localmente só com `E2E_VIDEO=1`). No CI, vão como artefato
+  `e2e-playwright` por 7 dias. Relatório HTML em `playwright-report/` e JUnit em `relatorios/e2e.xml` (ambos no `.gitignore`).
+- Sem o Chromium do Playwright, `E2E_CANAL=msedge` usa o Edge instalado na máquina.
+
 ## Verificação de produção (não é teste de ataque)
 
 `npm run verificar:producao -- https://seu-site` faz poucas leituras comuns e confere HTTPS, páginas, redirecionamentos,

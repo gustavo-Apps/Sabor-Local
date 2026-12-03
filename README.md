@@ -20,8 +20,9 @@ e vendedor.
 | | |
 |---|---|
 | Migrations do banco | 28 (schema, RLS em todas as tabelas, funções e limpeza LGPD) |
-| Arquivos de teste | 56: unitários, API/RLS/Storage, força bruta e rotas HTTP |
-| CI | 2 jobs em paralelo a cada PR + porta única `CI OK` para a proteção de branch |
+| Testes unitários | 739, todos passando (`npm run test:unit`) |
+| Outras suítes | API/RLS/Storage (25 arquivos), força bruta (4), rotas HTTP (1) e E2E no navegador com Playwright (6 cenários) |
+| CI | 2 jobs em paralelo a cada PR + porta única `CI OK` para a proteção de branch; relatório, traces e vídeos do E2E guardados só em falha |
 | Dependências | Dependabot: npm toda semana, GitHub Actions todo mês |
 
 ## O que já faz
@@ -45,7 +46,7 @@ e vendedor.
 ## Tecnologias
 
 [Next.js](https://nextjs.org) (App Router) + TypeScript + Tailwind CSS · [Supabase](https://supabase.com) (Postgres, Auth e
-Storage) · Vercel · GitHub Actions (CI). Testes com o executor nativo do Node.
+Storage) · Vercel · GitHub Actions (CI). Testes com o executor nativo do Node e E2E com [Playwright](https://playwright.dev).
 
 ## Rodando localmente
 
@@ -95,15 +96,32 @@ http://127.0.0.1:54324. Para virar administrador localmente, veja [docs/operacao
 
 A lista completa para produção, com onde configurar cada uma, está em [docs/producao.md](docs/producao.md).
 
-## Testes
+## Como testar
+
+O projeto é testado em camadas. Cada camada pega um tipo de erro diferente, e o CI só libera o merge quando todas as
+automáticas passam.
+
+| Camada | O que garante | Onde | Roda no CI? |
+|---|---|---|---|
+| **Manual (ponta a ponta)** | O fluxo real no celular: cadastro, confirmação de e-mail, aprovação, pedido, avaliação, exclusão de conta | Roteiro de 10 passos em [docs/producao.md §9](docs/producao.md#9-teste-manual-de-ponta-a-ponta) | Não, é feito antes de cada publicação |
+| **Unitários** | Regras puras: validações, máscaras, horários e "aberto agora", carrinho, CSP, entradas hostis | `webapp/tests/unit` (26 arquivos, 739 testes) | Sim, job `qualidade` |
+| **API / banco** | O que cada perfil pode ler e alterar (RLS), Storage, RPCs e validações no Postgres | `webapp/tests/api` (25 arquivos) | Sim, job `integracao`, contra um Supabase local criado do zero |
+| **Força bruta e abuso** | Bloqueio de login, palpite de código, inundação e fuzz | `webapp/tests/forca-bruta` (4 arquivos) | Sim, job `integracao` |
+| **Rotas HTTP** | Respostas, redirecionamentos, cabeçalhos de segurança, nenhum script ou cookie de terceiros | `webapp/tests/http` (1 arquivo) | Sim, com o app rodando em `next start` |
+| **E2E no navegador** | O cliente busca, abre o perfil do vendedor e faz um pedido pelo site até o link de acompanhamento, em tela de celular | `webapp/e2e` (Playwright, 6 cenários) | Sim, job `integracao`; em falha guarda relatório, traces, vídeos e screenshots |
 
 ```bash
-npm run test:unit         # rápido, sem banco
-npm test                  # tudo (precisa do Supabase local; test:http precisa do app no ar)
+cd webapp
+npm run test:unit                      # ~1 s, sem banco
+npx supabase start                     # para as outras suítes (precisa do Docker)
+npm test                               # unitários, API, força bruta e HTTP
+npx playwright install chromium        # uma vez
+npm run build && npm run test:e2e      # E2E (sobe o app sozinho se ele não estiver no ar)
 ```
 
-Os testes de API e de força bruta **só rodam contra o Supabase local**. O CI do GitHub roda tudo a cada pull request.
-Detalhes em [docs/testes.md](docs/testes.md).
+**Por que dá para confiar:** as suítes de API, força bruta e E2E só rodam contra o Supabase local (`tests/helpers.mjs`
+se recusa a começar com outra URL), o banco do CI é recriado do zero a cada execução (se uma migration quebrar, o CI
+falha) e a proteção da `main` exige só o check **CI OK**, que depende dos dois jobs. Detalhes em [docs/testes.md](docs/testes.md).
 
 ## Estrutura do repositório
 
