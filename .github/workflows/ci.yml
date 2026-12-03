@@ -57,12 +57,13 @@ jobs:
         run: npm run build
 
   # ---------------------------------------------------------------------------
-  # Completo (~6 min): sobe o Supabase local (aplica TODAS as migrations do zero
-  # e o seed) e roda API/RLS/Storage, força bruta e rotas HTTP do Next.
+  # Completo (~8 min): sobe o Supabase local (aplica TODAS as migrations do zero
+  # e o seed) e roda API/RLS/Storage, força bruta, rotas HTTP do Next e E2E no
+  # navegador (Playwright). Em falha, guarda relatório, traces e vídeos do E2E.
   # ---------------------------------------------------------------------------
   integracao:
     name: Integração (Supabase local + app)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.56 ainda não suporta o 26.04 (ubuntu-latest)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +110,43 @@ jobs:
         run: npm run test:http
         env:
           TEST_BASE_URL: http://localhost:3055
+
+      # E2E no navegador: busca, perfil do vendedor e pedido pelo site, contra o app e o banco que já estão no ar
+      - name: Versão do Playwright (chave do cache)
+        id: pw
+        run: echo "versao=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache do navegador do Playwright
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.versao }}
+
+      - name: Instalar Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Dependências de sistema do Chromium (cache encontrado)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Testes E2E (Playwright)
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:3055
+
+      - name: Guardar relatório, traces, vídeos e screenshots do E2E (só em falha)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-playwright
+          path: |
+            webapp/playwright-report/
+            webapp/test-results/
+            webapp/next.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Logs para diagnóstico (só em falha)
         if: failure()

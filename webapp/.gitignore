@@ -44,3 +44,10 @@ next-env.d.ts
 # gerados automaticamente pelo Next.js a cada `next dev`/`next build`
 AGENTS.md
 CLAUDE.md
+
+# Playwright (relatórios, traces, vídeos e screenshots podem ter dados da tela)
+/playwright-report/
+/test-results/
+/blob-report/
+/relatorios/
+/playwright/.cache/
