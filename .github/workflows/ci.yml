@@ -63,7 +63,7 @@ jobs:
   # ---------------------------------------------------------------------------
   integracao:
     name: Integração (Supabase local + app)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.56 ainda não suporta o 26.04 (ubuntu-latest)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
